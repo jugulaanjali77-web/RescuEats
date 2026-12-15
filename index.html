@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RescuEats — Food Surplus &amp; Wastage Redistribution</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #090e0c;
+      --bg-gradient: radial-gradient(circle at top left, #10241b 0%, #090e0c 48%, #070b0a 100%);
+      --surface: #111916;
+      --surface-elevated: #17231e;
+      --surface-alt: #0d1411;
+      --text: #eef6f2;
+      --muted: #93aba0;
+      --border: #22342c;
+      --border-strong: #2e473c;
+      --primary: #22c55e;
+      --primary-hover: #16a34a;
+      --primary-soft: rgba(34, 197, 94, 0.14);
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.15);
+      --radius: 16px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    header {
+      background: rgba(13, 20, 17, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .header-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 1.18rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22c55e, #0d9488);
+      color: #05140c;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.95rem;
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.35);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 8px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: var(--surface-elevated);
+      color: var(--primary);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px var(--border-strong);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+    }
+
+    .cookie-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cookie-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    main {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .sequence-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .seq-step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .seq-step:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .seq-step.active {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: linear-gradient(145deg, rgba(34, 197, 94, 0.12), var(--surface));
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.08);
+    }
+
+    .seq-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .seq-step.active .seq-num {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #05140c;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.45);
+    }
+
+    .seq-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .seq-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.38fr 0.88fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+
+    .step-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    h2 {
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+      margin-bottom: 16px;
+    }
+
+    .cat-card {
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 13px;
+      padding: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s ease;
+      color: var(--text);
+    }
+
+    .cat-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .cat-card.selected {
+      border-color: var(--primary);
+      background: linear-gradient(160deg, rgba(34, 197, 94, 0.14), var(--surface-elevated));
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.2);
+    }
+
+    .cat-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 3px;
+      color: var(--text);
+    }
+
+    .cat-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.92rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input::placeholder {
+      color: #5b7268;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+    }
+
+    select option {
+      background: #111916;
+      color: #eef6f2;
+    }
+
+    .loc-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 13px;
+    }
+
+    .loc-status {
+      font-size: 0.83rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-loc {
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 8px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-loc:hover {
+      background: rgba(34, 197, 94, 0.24);
+    }
+
+    .map-box {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: #0b120f;
+      overflow: hidden;
+      margin-bottom: 15px;
+      position: relative;
+      min-height: 280px;
+    }
+
+    #map {
+      width: 100%;
+      height: 280px;
+      z-index: 1;
+      background: #0b120f;
+    }
+
+    #fallbackMapSvg {
+      width: 100%;
+      height: 280px;
+      display: block;
+      background: #0b120f;
+    }
+
+    .leaflet-container {
+      background: #0b120f !important;
+      font-family: inherit !important;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #17231e !important;
+      color: #eef6f2 !important;
+      border: 1px solid #2e473c;
+    }
+
+    .leaflet-control-attribution {
+      background: rgba(11, 18, 15, 0.78) !important;
+      color: #93aba0 !important;
+      font-size: 10px !important;
+    }
+
+    .leaflet-control-attribution a {
+      color: #2dd4bf !important;
+    }
+
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 10px;
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.65);
+      border: 2px solid #090e0c;
+    }
+
+    .contact-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .contact-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+      transition: all 0.18s ease;
+    }
+
+    .contact-item.active-dest {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.1), var(--surface-elevated));
+    }
+
+    .contact-meta strong {
+      font-size: 0.92rem;
+      display: block;
+      color: var(--text);
+    }
+
+    .contact-meta span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .contact-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-input {
+      width: 148px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .btn-call {
+      text-decoration: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(45, 212, 191, 0.25);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 7px 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn-call:hover {
+      background: rgba(45, 212, 191, 0.24);
+    }
+
+    .vehicle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+      margin-bottom: 12px;
+    }
+
+    .veh-card {
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 13px;
+      padding: 13px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .veh-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .veh-card.selected {
+      border-color: var(--primary);
+      background: linear-gradient(160deg, rgba(34, 197, 94, 0.14), var(--surface-elevated));
+    }
+
+    .veh-card.recommended {
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.25);
+    }
+
+    .veh-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--text);
+    }
+
+    .tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+    }
+
+    .pricing-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 11px;
+      margin-bottom: 13px;
+    }
+
+    .price-opt {
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 12px 13px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: var(--muted);
+      transition: all 0.18s ease;
+    }
+
+    .price-opt:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .price-opt.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #04130a;
+      font-weight: 800;
+      font-size: 0.96rem;
+      padding: 13px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(34, 197, 94, 0.28);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(34, 197, 94, 0.38);
+    }
+
+    .summary-card {
+      position: sticky;
+      top: 84px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.88rem;
+    }
+
+    .summary-row strong {
+      color: var(--text);
+      text-align: right;
+    }
+
+    .summary-row:last-child {
+      border-bottom: none;
+    }
+
+    .dispatch-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .dispatch-card {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px;
+      background: var(--surface-alt);
+    }
+
+    .dispatch-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .pill-free {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .pill-paid {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .pill-transit {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .pill-done {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .btn-sm {
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sm:hover {
+      border-color: var(--border-strong);
+    }
+
+    .btn-sm.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #04130a;
+      font-weight: 700;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 2000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .summary-card {
+        position: static;
+      }
+      .sequence-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .cat-grid, .vehicle-grid, .form-row, .pricing-toggle, .sequence-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "leaflet": "https://esm.sh/leaflet@1.9.4"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">RE</div>
+        <span>RescuEats</span>
+      </div>
+
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-btn active" id="tabRestaurant" onclick="switchView('restaurant')">Restaurant Workflow</button>
+        <button class="nav-btn" id="tabReceiver" onclick="switchView('receiver')">Receiver &amp; Logistics (<span id="dispatchCount">0</span>)</button>
+      </div>
+
+      <div class="header-actions">
+        <span class="cookie-pill" id="cookieStatus"><span class="cookie-dot"></span>Cookies Saved</span>
+        <button class="btn-ghost" onclick="resetCookies()">Clear Cookies</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="restaurantView">
+    <div class="sequence-bar">
+      <div class="seq-step active" id="seq1" onclick="focusStep('step1')">
+        <div class="seq-num">1</div>
+        <div>
+          <div class="seq-title">Wastage &amp; Food Type</div>
+          <div class="seq-sub">Category, items &amp; kg</div>
+        </div>
+      </div>
+      <div class="seq-step" id="seq2" onclick="focusStep('step2')">
+        <div class="seq-num">2</div>
+        <div>
+          <div class="seq-title">Location &amp; Contacts</div>
+          <div class="seq-sub">GPS map &amp; phone nos.</div>
+        </div>
+      </div>
+      <div class="seq-step" id="seq3" onclick="focusStep('step3')">
+        <div class="seq-num">3</div>
+        <div>
+          <div class="seq-title">Transport Vehicle</div>
+          <div class="seq-sub">Bike, Tata Ace or Truck</div>
+        </div>
+      </div>
+      <div class="seq-step" id="seq4" onclick="focusStep('step4')">
+        <div class="seq-num">4</div>
+        <div>
+          <div class="seq-title">Pricing &amp; Dispatch</div>
+          <div class="seq-sub">Free or charge &amp; send</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <section class="card" id="step1">
+          <div class="card-header">
+            <h2>1. Log Food Wastage &amp; Select Recipient Type</h2>
+            <span class="step-badge">Step 1 of 4</span>
+          </div>
+
+          <div class="cat-grid">
+            <button type="button" class="cat-card selected" id="cat-orphanage" onclick="selectCategory('orphanage')">
+              <div class="cat-name">Orphanage</div>
+              <div class="cat-desc">Cooked meals, rice &amp; bakery</div>
+            </button>
+            <button type="button" class="cat-card" id="cat-animal_farm" onclick="selectCategory('animal_farm')">
+              <div class="cat-name">Animal Farm</div>
+              <div class="cat-desc">Leafy greens, veggies &amp; raw</div>
+            </button>
+            <button type="button" class="cat-card" id="cat-hospital" onclick="selectCategory('hospital')">
+              <div class="cat-name">Hospital</div>
+              <div class="cat-desc">Hygienic meals, fruits &amp; rations</div>
+            </button>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="foodItemSelect">Food / Wastage Item</label>
+              <select id="foodItemSelect" onchange="syncDraftFromUI()"></select>
+            </div>
+            <div>
+              <label for="weightInput">Quantity / Weight (kg)</label>
+              <input type="number" id="weightInput" min="1" max="5000" step="0.5" value="18" oninput="handleWeightChange()" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="partnerSelect">Nearby Recipient Facility</label>
+              <select id="partnerSelect" onchange="handlePartnerChange()"></select>
+            </div>
+            <div>
+              <label for="notesInput">Batch Notes (Optional)</label>
+              <input type="text" id="notesInput" placeholder="e.g. Packed in sealed trays, unspiced" oninput="syncDraftFromUI()" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="step2">
+          <div class="card-header">
+            <h2>2. Live GPS Map &amp; Direct Phone Contacts</h2>
+            <span class="step-badge">Step 2 of 4</span>
+          </div>
+
+          <div class="loc-bar">
+            <div class="loc-status" id="locationStatusText">
+              Allow browser location access to calculate live distances to nearby facilities.
+            </div>
+            <button type="button" class="btn-loc" id="btnRequestLoc" onclick="requestUserLocation()">
+              Enable Live Location
+            </button>
+          </div>
+
+          <div class="map-box">
+            <div id="map"></div>
+            <svg id="fallbackMapSvg" class="hidden" viewBox="0 0 600 280">
+              <rect width="600" height="280" fill="#0b120f" />
+              <line x1="0" y1="70" x2="600" y2="70" stroke="#182620" stroke-width="1" />
+              <line x1="0" y1="140" x2="600" y2="140" stroke="#182620" stroke-width="1" />
+              <line x1="0" y1="210" x2="600" y2="210" stroke="#182620" stroke-width="1" />
+              <line x1="150" y1="0" x2="150" y2="280" stroke="#182620" stroke-width="1" />
+              <line x1="300" y1="0" x2="300" y2="280" stroke="#182620" stroke-width="1" />
+              <line x1="450" y1="0" x2="450" y2="280" stroke="#182620" stroke-width="1" />
+              <circle cx="105" cy="140" r="105" fill="none" stroke="#1a2f26" stroke-dasharray="4 4" />
+              <circle cx="105" cy="140" r="210" fill="none" stroke="#15261f" stroke-dasharray="4 4" />
+              <g id="fallbackMapRoutes"></g>
+              <circle cx="105" cy="140" r="16" fill="#22c55e" />
+              <text x="105" y="144" text-anchor="middle" fill="#04130a" font-size="10" font-weight="800">YOU</text>
+              <text x="105" y="168" text-anchor="middle" fill="#eef6f2" font-size="11" font-weight="700">Restaurant</text>
+            </svg>
+          </div>
+
+          <div class="contact-list" id="contactList"></div>
+        </section>
+
+        <section class="card" id="step3">
+          <div class="card-header">
+            <h2>3. Select Transportation Vehicle</h2>
+            <span class="step-badge">Step 3 of 4</span>
+          </div>
+          <p class="muted" style="margin-bottom: 12px;">
+            Automatically suggests a vehicle based on load weight—switch manually anytime.
+          </p>
+
+          <div class="vehicle-grid">
+            <div class="veh-card" id="veh-bike" onclick="selectVehicle('bike')">
+              <div class="veh-title">
+                <span>Scooty / Bike</span>
+                <span class="tag" id="tag-bike" style="display:none;">Best Fit</span>
+              </div>
+              <div class="muted" style="margin-top:4px; font-size:0.78rem;">Up to 15 kg · Quick city run</div>
+            </div>
+
+            <div class="veh-card" id="veh-tata_ace" onclick="selectVehicle('tata_ace')">
+              <div class="veh-title">
+                <span>Tata Ace</span>
+                <span class="tag" id="tag-tata_ace" style="display:none;">Best Fit</span>
+              </div>
+              <div class="muted" style="margin-top:4px; font-size:0.78rem;">15–120 kg · Mini cargo van</div>
+            </div>
+
+            <div class="veh-card" id="veh-truck" onclick="selectVehicle('truck')">
+              <div class="veh-title">
+                <span>Heavy Truck</span>
+                <span class="tag" id="tag-truck" style="display:none;">Best Fit</span>
+              </div>
+              <div class="muted" style="margin-top:4px; font-size:0.78rem;">120+ kg · Bulk wastage load</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="step4">
+          <div class="card-header">
+            <h2>4. Pricing Option &amp; Dispatch</h2>
+            <span class="step-badge">Step 4 of 4</span>
+          </div>
+          <p class="muted" style="margin-bottom: 12px;">
+            Choose whether to share this batch for free or collect an amount from the recipient.
+          </p>
+
+          <div class="pricing-toggle">
+            <div class="price-opt selected" id="priceFreeOpt" onclick="setPricingMode('free')">
+              Free Sharing (₹0)
+            </div>
+            <div class="price-opt" id="pricePaidOpt" onclick="setPricingMode('paid')">
+              Collect Amount (₹)
+            </div>
+          </div>
+
+          <div id="amountBox" class="hidden" style="margin-bottom: 14px;">
+            <label for="amountInput">Amount to Collect from Recipient (₹)</label>
+            <input type="number" id="amountInput" min="0" step="10" value="250" oninput="syncDraftFromUI()" />
+          </div>
+
+          <button type="button" class="btn-primary" onclick="dispatchBatch()">
+            Dispatch Batch Now
+          </button>
+        </section>
+      </div>
+
+      <div class="summary-card">
+        <section class="card">
+          <div class="card-header">
+            <h2>Live Dispatch Summary</h2>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Recipient Type</span>
+            <strong id="sumCategory">Orphanage</strong>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Selected Facility</span>
+            <strong id="sumPartner">-</strong>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Distance &amp; ETA</span>
+            <strong id="sumDistance">-</strong>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Food &amp; Weight</span>
+            <strong id="sumFood">-</strong>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Transport</span>
+            <strong id="sumVehicle">-</strong>
+          </div>
+          <div class="summary-row">
+            <span class="muted">Money / Pricing</span>
+            <strong id="sumPrice">Free (₹0)</strong>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Recent Dispatches</h2>
+            <button class="btn-sm" onclick="switchView('receiver')">View All</button>
+          </div>
+          <div id="recentList" class="dispatch-list"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <main id="receiverView" class="hidden">
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Receiver &amp; Transport Queue</h2>
+          <p class="muted">Manage incoming batches across orphanages, animal farms, hospitals, and transport vehicles.</p>
+        </div>
+        <select id="filterTypeSelect" style="width: 195px;" onchange="renderReceiverList()">
+          <option value="all">All Recipients</option>
+          <option value="orphanage">Orphanages</option>
+          <option value="animal_farm">Animal Farms</option>
+          <option value="hospital">Hospitals</option>
+        </select>
+      </div>
+      <div id="receiverList" class="dispatch-list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { Map as LeafletMap, TileLayer, Marker, Polyline, LayerGroup, DivIcon } from "leaflet";
+
+    const COOKIE_NAME = "rescueats_state_v4";
+
+    const FOOD_OPTIONS = {
+      orphanage: [
+        "Cooked Rice & Dal",
+        "Prepared Meals & Curries",
+        "Bakery & Bread",
+        "Fruits & Dairy"
+      ],
+      animal_farm: [
+        "Leafy Vegetables",
+        "Fresh Vegetables",
+        "Raw Materials & Peels",
+        "Grains & Husk"
+      ],
+      hospital: [
+        "Hygienic Cooked Meals & Rice",
+        "Fresh Fruits & Juices",
+        "Packaged & Dry Rations",
+        "Light Soups & Soft Diet"
+      ]
+    };
+
+    const CATEGORY_LABELS = {
+      orphanage: "Orphanage",
+      animal_farm: "Animal Farm",
+      hospital: "Hospital"
+    };
+
+    const VEHICLE_LABELS = {
+      bike: "Scooty / Bike",
+      tata_ace: "Tata Ace",
+      truck: "Heavy Truck"
+    };
+
+    const BASE_ORIGIN = { lat: 12.9716, lng: 77.5946 };
+
+    const DEFAULT_CONTACTS = [
+      {
+        id: "hotel_mgr",
+        role: "Hotel Manager",
+        name: "Kitchen & Dispatch Desk",
+        type: "restaurant",
+        phone: "+91 98450 11201",
+        lat: 12.9716,
+        lng: 77.5946,
+        offsetLat: 0,
+        offsetLng: 0,
+        fx: 105,
+        fy: 140
+      },
+      {
+        id: "p_orphanage",
+        role: "Orphanage",
+        name: "Hope Children Care Home",
+        type: "orphanage",
+        phone: "+91 98450 22302",
+        lat: 12.9935,
+        lng: 77.6140,
+        offsetLat: 0.0219,
+        offsetLng: 0.0194,
+        fx: 350,
+        fy: 66
+      },
+      {
+        id: "p_farm",
+        role: "Animal Farm",
+        name: "Green Pastures Cattle & Dairy Farm",
+        type: "animal_farm",
+        phone: "+91 98450 33403",
+        lat: 12.9380,
+        lng: 77.6385,
+        offsetLat: -0.0336,
+        offsetLng: 0.0439,
+        fx: 495,
+        fy: 142
+      },
+      {
+        id: "p_hospital",
+        role: "Hospital",
+        name: "City Care Community Hospital",
+        type: "hospital",
+        phone: "+91 98450 44504",
+        lat: 12.9560,
+        lng: 77.5680,
+        offsetLat: -0.0156,
+        offsetLng: -0.0266,
+        fx: 375,
+        fy: 216
+      }
+    ];
+
+    function getDefaultState() {
+      return {
+        userLocation: null,
+        draft: {
+          category: "orphanage",
+          foodItem: FOOD_OPTIONS.orphanage[0],
+          weightKg: 18,
+          partnerId: "p_orphanage",
+          notes: "",
+          vehicle: "tata_ace",
+          pricingMode: "free",
+          amount: 250
+        },
+        contacts: JSON.parse(JSON.stringify(DEFAULT_CONTACTS)),
+        dispatches: []
+      };
+    }
+
+    function setCookie(name, value, days = 30) {
+      const encoded = encodeURIComponent(value);
+      const maxAge = days * 24 * 60 * 60;
+      document.cookie = `${name}=${encoded}; max-age=${maxAge}; path=/; SameSite=Lax`;
+      try {
+        localStorage.setItem(name, value);
+      } catch (_) {}
+    }
+
+    function getCookie(name) {
+      const parts = document.cookie ? document.cookie.split("; ") : [];
+      for (const part of parts) {
+        const idx = part.indexOf("=");
+        if (idx > -1 && part.slice(0, idx) === name) {
+          return decodeURIComponent(part.slice(idx + 1));
+        }
+      }
+      try {
+        return localStorage.getItem(name);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function deleteCookie(name) {
+      document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax`;
+      try {
+        localStorage.removeItem(name);
+      } catch (_) {}
+    }
+
+    function loadState() {
+      const raw = getCookie(COOKIE_NAME);
+      if (!raw) return getDefaultState();
+      try {
+        const parsed = JSON.parse(raw);
+        const def = getDefaultState();
+        return {
+          userLocation: parsed.userLocation || null,
+          draft: { ...def.draft, ...(parsed.draft || {}) },
+          contacts: Array.isArray(parsed.contacts) && parsed.contacts.length ? parsed.contacts : def.contacts,
+          dispatches: Array.isArray(parsed.dispatches) ? parsed.dispatches : []
+        };
+      } catch (_) {
+        return getDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let map = null;
+    let mapLayerGroup = null;
+    let tileErrorCount = 0;
+    let useFallbackMap = false;
+
+    function saveState() {
+      setCookie(COOKIE_NAME, JSON.stringify(state));
+      const el = document.getElementById("cookieStatus");
+      if (el) {
+        el.innerHTML = `<span class="cookie-dot"></span>Cookies Saved`;
+      }
+    }
+
+    window.resetCookies = function resetCookies() {
+      deleteCookie(COOKIE_NAME);
+      state = getDefaultState();
+      saveState();
+      hydrateUI();
+      showToast("Saved cookies cleared & reset");
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function getOriginCoords() {
+      if (state.userLocation && typeof state.userLocation.lat === "number") {
+        return state.userLocation;
+      }
+      return BASE_ORIGIN;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.max(0.4, +(R * c * 1.25).toFixed(1));
+    }
+
+    function getDistanceAndEta(contact) {
+      if (contact.type === "restaurant") return { distanceKm: 0, etaMin: 0 };
+      const origin = getOriginCoords();
+      const km = haversineKm(origin.lat, origin.lng, contact.lat, contact.lng);
+      const eta = Math.max(5, Math.round(km * 3.1));
+      return { distanceKm: km, etaMin: eta };
+    }
+
+    window.requestUserLocation = function requestUserLocation() {
+      if (!navigator.geolocation) {
+        showToast("Geolocation is not supported by your browser");
+        return;
+      }
+      const statusEl = document.getElementById("locationStatusText");
+      const btnEl = document.getElementById("btnRequestLoc");
+      statusEl.textContent = "Requesting browser location permission...";
+      btnEl.textContent = "Locating...";
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          state.userLocation = { lat, lng };
+
+          state.contacts.forEach(c => {
+            if (c.type === "restaurant") {
+              c.lat = lat;
+              c.lng = lng;
+            } else {
+              c.lat = +(lat + (c.offsetLat || 0.015)).toFixed(6);
+              c.lng = +(lng + (c.offsetLng || 0.015)).toFixed(6);
+            }
+          });
+
+          saveState();
+          populatePartnerSelect();
+          updateAll();
+          updateLocationBanner();
+          showToast("Live GPS location connected to map");
+        },
+        err => {
+          btnEl.textContent = "Enable Live Location";
+          if (err.code === 1) {
+            statusEl.textContent = "Location permission denied. Allow location in browser site settings and click retry.";
+            showToast("Location permission denied");
+          } else {
+            statusEl.textContent = "Could not fetch GPS fix. Using current map coordinates.";
+            showToast("Could not fetch GPS position");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    };
+
+    function updateLocationBanner() {
+      const statusEl = document.getElementById("locationStatusText");
+      const btnEl = document.getElementById("btnRequestLoc");
+      if (state.userLocation) {
+        statusEl.innerHTML = `<span style="color:var(--primary); font-weight:700;">Live GPS Active</span> · ${state.userLocation.lat.toFixed(4)}, ${state.userLocation.lng.toFixed(4)}`;
+        btnEl.textContent = "Refresh GPS";
+      } else {
+        statusEl.textContent = "Allow browser location access to calculate live distances to nearby facilities.";
+        btnEl.textContent = "Enable Live Location";
+      }
+    }
+
+    function activateFallbackMap() {
+      useFallbackMap = true;
+      document.getElementById("map").classList.add("hidden");
+      document.getElementById("fallbackMapSvg").classList.remove("hidden");
+      renderFallbackMap();
+    }
+
+    function renderFallbackMap() {
+      const g = document.getElementById("fallbackMapRoutes");
+      const activeId = state.draft.partnerId;
+      const dests = state.contacts.filter(c => c.type !== "restaurant");
+
+      g.innerHTML = dests.map(d => {
+        const isSelected = d.id === activeId;
+        const { distanceKm, etaMin } = getDistanceAndEta(d);
+        const fx = d.fx || 360;
+        const fy = d.fy || 140;
+        const midX = (105 + fx) / 2;
+        const midY = (140 + fy) / 2 - 10;
+        return `
+          <line
+            x1="105" y1="140" x2="${fx}" y2="${fy}"
+            stroke="${isSelected ? "#22c55e" : "#3a5248"}"
+            stroke-width="${isSelected ? "3.5" : "1.8"}"
+            stroke-dasharray="${isSelected ? "none" : "5 4"}"
+            style="cursor:pointer;"
+            onclick="selectPartnerFromMap('${d.id}')"
+          />
+          <circle
+            cx="${fx}" cy="${fy}" r="${isSelected ? "13" : "10"}"
+            fill="${isSelected ? "#2dd4bf" : "#4b685c"}"
+            style="cursor:pointer;"
+            onclick="selectPartnerFromMap('${d.id}')"
+          />
+          <text x="${fx}" y="${fy + 4}" text-anchor="middle" fill="#04130a" font-size="9" font-weight="800" style="pointer-events:none;">${d.role[0]}</text>
+          <rect x="${midX - 36}" y="${midY - 12}" width="72" height="16" rx="5" fill="#111916" stroke="#22342c" />
+          <text x="${midX}" y="${midY}" text-anchor="middle" fill="${isSelected ? "#22c55e" : "#93aba0"}" font-size="9.5" font-weight="700">${distanceKm} km · ${etaMin}m</text>
+          <text x="${fx}" y="${fy + 25}" text-anchor="middle" fill="${isSelected ? "#eef6f2" : "#93aba0"}" font-size="10.5" font-weight="${isSelected ? "700" : "500"}">${escapeHtml(d.role)}</text>
+        `;
+      }).join("");
+    }
+
+    window.selectPartnerFromMap = function selectPartnerFromMap(partnerId) {
+      const partner = state.contacts.find(c => c.id === partnerId);
+      if (!partner) return;
+      state.draft.partnerId = partner.id;
+      if (partner.type !== "restaurant") {
+        state.draft.category = partner.type;
+        populateFoodSelect();
+      }
+      populatePartnerSelect();
+      syncDraftFromUI();
+      updateAll();
+    };
+
+    function initMap() {
+      if (useFallbackMap) {
+        activateFallbackMap();
+        return;
+      }
+      if (map) return;
+
+      try {
+        const origin = getOriginCoords();
+        map = new LeafletMap("map", { zoomControl: true }).setView([origin.lat, origin.lng], 12);
+
+        const tiles = new TileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+          maxZoom: 19
+        });
+
+        tiles.on("tileerror", () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 5) {
+            activateFallbackMap();
+          }
+        });
+
+        tiles.addTo(map);
+        mapLayerGroup = new LayerGroup().addTo(map);
+      } catch (_) {
+        activateFallbackMap();
+      }
+    }
+
+    function renderMap() {
+      initMap();
+      if (useFallbackMap || !map || !mapLayerGroup) {
+        renderFallbackMap();
+        return;
+      }
+
+      mapLayerGroup.clearLayers();
+      const origin = getOriginCoords();
+      const activeId = state.draft.partnerId;
+      const bounds = [[origin.lat, origin.lng]];
+
+      const restIcon = new DivIcon({
+        className: "",
+        html: `<div class="custom-pin" style="width:32px;height:32px;background:#22c55e;color:#04130a;">YOU</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      new Marker([origin.lat, origin.lng], { icon: restIcon })
+        .bindPopup(`<strong>Your Restaurant</strong><br/>${state.userLocation ? "Live GPS Origin" : "Origin Point"}`)
+        .addTo(mapLayerGroup);
+
+      const dests = state.contacts.filter(c => c.type !== "restaurant");
+      dests.forEach(d => {
+        const isSelected = d.id === activeId;
+        const { distanceKm, etaMin } = getDistanceAndEta(d);
+        bounds.push([d.lat, d.lng]);
+
+        new Polyline(
+          [
+            [origin.lat, origin.lng],
+            [d.lat, d.lng]
+          ],
+          {
+            color: isSelected ? "#22c55e" : "#4b685c",
+            weight: isSelected ? 4 : 2,
+            opacity: isSelected ? 0.95 : 0.65,
+            dashArray: isSelected ? null : "6, 6"
+          }
+        ).addTo(mapLayerGroup);
+
+        const pinColor = isSelected ? "#2dd4bf" : "#64748b";
+        const pinText = isSelected ? "#04130a" : "#ffffff";
+        const size = isSelected ? 30 : 24;
+
+        const destIcon = new DivIcon({
+          className: "",
+          html: `<div class="custom-pin" style="width:${size}px;height:${size}px;background:${pinColor};color:${pinText};">${d.role[0]}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        });
+
+        const marker = new Marker([d.lat, d.lng], { icon: destIcon })
+          .bindPopup(`<strong>${escapeHtml(d.name)}</strong><br/>${escapeHtml(d.role)} · ${distanceKm} km (~${etaMin} min)<br/>${escapeHtml(d.phone)}`)
+          .addTo(mapLayerGroup);
+
+        marker.on("click", () => selectPartnerFromMap(d.id));
+      });
+
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+    }
+
+    window.switchView = function switchView(view) {
+      const isRest = view === "restaurant";
+      document.getElementById("restaurantView").classList.toggle("hidden", !isRest);
+      document.getElementById("receiverView").classList.toggle("hidden", isRest);
+      document.getElementById("tabRestaurant").classList.toggle("active", isRest);
+      document.getElementById("tabReceiver").classList.toggle("active", !isRest);
+      if (isRest && map && !useFallbackMap) {
+        setTimeout(() => map.invalidateSize(), 60);
+      }
+      if (!isRest) renderReceiverList();
+    };
+
+    window.focusStep = function focusStep(id) {
+      document.querySelectorAll(".seq-step").forEach((el, idx) => {
+        el.classList.toggle("active", `seq${idx + 1}` === id.replace("step", "seq"));
+      });
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    function recommendVehicle(weight) {
+      if (weight <= 15) return "bike";
+      if (weight <= 120) return "tata_ace";
+      return "truck";
+    }
+
+    window.selectCategory = function selectCategory(cat) {
+      state.draft.category = cat;
+      const items = FOOD_OPTIONS[cat] || [];
+      state.draft.foodItem = items[0] || "";
+
+      const matchingPartner = state.contacts.find(c => c.type === cat);
+      if (matchingPartner) {
+        state.draft.partnerId = matchingPartner.id;
+      }
+
+      populateFoodSelect();
+      populatePartnerSelect();
+      syncDraftFromUI();
+      updateAll();
+    };
+
+    function populateFoodSelect() {
+      const select = document.getElementById("foodItemSelect");
+      const items = FOOD_OPTIONS[state.draft.category] || [];
+      select.innerHTML = items.map(item => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
+      if (items.includes(state.draft.foodItem)) {
+        select.value = state.draft.foodItem;
+      } else {
+        select.value = items[0] || "";
+        state.draft.foodItem = select.value;
+      }
+    }
+
+    function populatePartnerSelect() {
+      const select = document.getElementById("partnerSelect");
+      const partners = state.contacts.filter(c => c.type !== "restaurant");
+      select.innerHTML = partners
+        .map(p => {
+          const { distanceKm } = getDistanceAndEta(p);
+          return `<option value="${p.id}">${escapeHtml(p.name)} (${distanceKm} km)</option>`;
+        })
+        .join("");
+      select.value = state.draft.partnerId;
+    }
+
+    window.handlePartnerChange = function handlePartnerChange() {
+      const id = document.getElementById("partnerSelect").value;
+      selectPartnerFromMap(id);
+    };
+
+    window.handleWeightChange = function handleWeightChange() {
+      const w = parseFloat(document.getElementById("weightInput").value) || 0;
+      state.draft.weightKg = w;
+      state.draft.vehicle = recommendVehicle(w);
+      syncDraftFromUI();
+      updateAll();
+    };
+
+    window.selectVehicle = function selectVehicle(veh) {
+      state.draft.vehicle = veh;
+      syncDraftFromUI();
+      updateAll();
+    };
+
+    window.setPricingMode = function setPricingMode(mode) {
+      state.draft.pricingMode = mode;
+      document.getElementById("priceFreeOpt").classList.toggle("selected", mode === "free");
+      document.getElementById("pricePaidOpt").classList.toggle("selected", mode === "paid");
+      document.getElementById("amountBox").classList.toggle("hidden", mode !== "paid");
+      syncDraftFromUI();
+      updateSummary();
+    };
+
+    window.syncDraftFromUI = function syncDraftFromUI() {
+      state.draft.foodItem = document.getElementById("foodItemSelect").value;
+      state.draft.weightKg = parseFloat(document.getElementById("weightInput").value) || 0;
+      state.draft.partnerId = document.getElementById("partnerSelect").value;
+      state.draft.notes = document.getElementById("notesInput").value.trim();
+      state.draft.amount = Math.max(0, parseFloat(document.getElementById("amountInput").value) || 0);
+      saveState();
+      updateSummary();
+    };
+
+    window.updatePhone = function updatePhone(contactId, newPhone) {
+      const c = state.contacts.find(item => item.id === contactId);
+      if (!c) return;
+      c.phone = newPhone;
+      saveState();
+      renderContacts();
+      renderMap();
+    };
+
+    function renderContacts() {
+      const container = document.getElementById("contactList");
+      container.innerHTML = state.contacts.map(c => {
+        const isSelected = c.id === state.draft.partnerId;
+        const { distanceKm, etaMin } = getDistanceAndEta(c);
+        const distText = c.type === "restaurant"
+          ? (state.userLocation ? "Live GPS Origin Kitchen" : "Origin Kitchen")
+          : `${distanceKm} km · ~${etaMin} min`;
+        const cleanTel = c.phone.replace(/[^\d+]/g, "");
+        return `
+          <div class="contact-item ${isSelected ? "active-dest" : ""}">
+            <div class="contact-meta">
+              <strong>${escapeHtml(c.role)} — ${escapeHtml(c.name)}</strong>
+              <span>${distText}</span>
+            </div>
+            <div class="contact-actions">
+              <input
+                type="tel"
+                class="phone-input"
+                value="${escapeHtml(c.phone)}"
+                aria-label="Phone for ${escapeHtml(c.name)}"
+                onchange="updatePhone('${c.id}', this.value)"
+              />
+              <a class="btn-call" href="tel:${cleanTel}">Call</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateVehicleCards() {
+      const best = recommendVehicle(state.draft.weightKg);
+      ["bike", "tata_ace", "truck"].forEach(v => {
+        const card = document.getElementById(`veh-${v}`);
+        const tag = document.getElementById(`tag-${v}`);
+        card.classList.toggle("selected", state.draft.vehicle === v);
+        card.classList.toggle("recommended", best === v);
+        tag.style.display = best === v ? "inline-block" : "none";
+      });
+    }
+
+    function updateSummary() {
+      const partner = state.contacts.find(c => c.id === state.draft.partnerId) || state.contacts[1];
+      const { distanceKm, etaMin } = partner ? getDistanceAndEta(partner) : { distanceKm: 0, etaMin: 0 };
+      document.getElementById("sumCategory").textContent = CATEGORY_LABELS[state.draft.category] || "-";
+      document.getElementById("sumPartner").textContent = partner ? partner.name : "-";
+      document.getElementById("sumDistance").textContent = partner
+        ? `${distanceKm} km (~${etaMin} min)`
+        : "-";
+      document.getElementById("sumFood").textContent = `${state.draft.foodItem} (${state.draft.weightKg || 0} kg)`;
+      document.getElementById("sumVehicle").textContent = VEHICLE_LABELS[state.draft.vehicle] || "-";
+      document.getElementById("sumPrice").textContent = state.draft.pricingMode === "paid"
+        ? `Collect ₹${state.draft.amount || 0}`
+        : "Free (₹0)";
+    }
+
+    window.dispatchBatch = function dispatchBatch() {
+      syncDraftFromUI();
+      if (state.draft.weightKg <= 0) {
+        showToast("Please enter a valid weight in kg");
+        return;
+      }
+
+      const partner = state.contacts.find(c => c.id === state.draft.partnerId) || state.contacts[1];
+      const { distanceKm, etaMin } = getDistanceAndEta(partner);
+      const entry = {
+        id: "DSP-" + Math.floor(1000 + Math.random() * 9000),
+        createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        category: state.draft.category,
+        partnerId: partner.id,
+        partnerName: partner.name,
+        partnerPhone: partner.phone,
+        distanceKm,
+        etaMin,
+        foodItem: state.draft.foodItem,
+        weightKg: state.draft.weightKg,
+        vehicle: state.draft.vehicle,
+        pricingMode: state.draft.pricingMode,
+        amount: state.draft.pricingMode === "paid" ? state.draft.amount : 0,
+        notes: state.draft.notes,
+        status: "In Transit"
+      };
+
+      state.dispatches.unshift(entry);
+      saveState();
+      renderDispatches();
+      showToast(`Dispatched ${entry.weightKg} kg via ${VEHICLE_LABELS[entry.vehicle]}`);
+    };
+
+    window.markDelivered = function markDelivered(id) {
+      const item = state.dispatches.find(d => d.id === id);
+      if (!item) return;
+      item.status = "Delivered";
+      saveState();
+      renderDispatches();
+      renderReceiverList();
+      showToast(`${item.id} marked as delivered`);
+    };
+
+    function renderDispatches() {
+      document.getElementById("dispatchCount").textContent = state.dispatches.length;
+      const recentEl = document.getElementById("recentList");
+      const topThree = state.dispatches.slice(0, 3);
+
+      if (!topThree.length) {
+        recentEl.innerHTML = `<p class="muted">No batches dispatched yet. Complete Steps 1–4 and click Dispatch Batch Now.</p>`;
+        return;
+      }
+
+      recentEl.innerHTML = topThree.map(d => `
+        <div class="dispatch-card">
+          <div class="dispatch-top">
+            <strong>${escapeHtml(d.partnerName)}</strong>
+            <span class="pill ${d.status === "Delivered" ? "pill-done" : "pill-transit"}">${escapeHtml(d.status)}</span>
+          </div>
+          <div class="muted" style="font-size:0.8rem;">
+            ${escapeHtml(d.foodItem)} · ${d.weightKg} kg · ${escapeHtml(VEHICLE_LABELS[d.vehicle] || d.vehicle)} · ${d.distanceKm} km
+          </div>
+          <div style="margin-top:6px; font-size:0.82rem; font-weight:600; color:var(--text);">
+            ${d.pricingMode === "paid" ? `Amount: ₹${d.amount}` : "Free Sharing (₹0)"} · <span class="muted">${d.createdAt}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.renderReceiverList = function renderReceiverList() {
+      const filter = document.getElementById("filterTypeSelect").value;
+      const listEl = document.getElementById("receiverList");
+      const rows = state.dispatches.filter(d => filter === "all" || d.category === filter);
+
+      if (!rows.length) {
+        listEl.innerHTML = `<p class="muted">No dispatches matching this filter yet.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = rows.map(d => {
+        const cleanTel = (d.partnerPhone || "").replace(/[^\d+]/g, "");
+        return `
+          <div class="dispatch-card">
+            <div class="dispatch-top">
+              <div>
+                <strong>${escapeHtml(d.partnerName)}</strong>
+                <span class="muted" style="margin-left:6px; font-size:0.78rem;">(${escapeHtml(CATEGORY_LABELS[d.category] || d.category)})</span>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span class="pill ${d.pricingMode === "paid" ? "pill-paid" : "pill-free"}">
+                  ${d.pricingMode === "paid" ? `₹${d.amount}` : "Free (₹0)"}
+                </span>
+                <span class="pill ${d.status === "Delivered" ? "pill-done" : "pill-transit"}">${escapeHtml(d.status)}</span>
+              </div>
+            </div>
+            <div class="muted" style="font-size:0.84rem; margin-bottom:8px;">
+              Item: <strong style="color:var(--text);">${escapeHtml(d.foodItem)}</strong> (${d.weightKg} kg) · Vehicle: <strong style="color:var(--text);">${escapeHtml(VEHICLE_LABELS[d.vehicle] || d.vehicle)}</strong> · Distance: ${d.distanceKm} km (~${d.etaMin} min)
+            </div>
+            ${d.notes ? `<div class="muted" style="font-size:0.8rem; margin-bottom:8px;">Note: ${escapeHtml(d.notes)}</div>` : ""}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <a class="btn-call" href="tel:${cleanTel}">Call (${escapeHtml(d.partnerPhone)})</a>
+              ${d.status !== "Delivered"
+                ? `<button class="btn-sm primary" onclick="markDelivered('${d.id}')">Confirm Delivery</button>`
+                : `<span class="muted" style="font-size:0.8rem;">Completed at ${escapeHtml(d.createdAt)}</span>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateAll() {
+      ["orphanage", "animal_farm", "hospital"].forEach(c => {
+        document.getElementById(`cat-${c}`).classList.toggle("selected", state.draft.category === c);
+      });
+      updateVehicleCards();
+      renderMap();
+      renderContacts();
+      updateSummary();
+      renderDispatches();
+    }
+
+    function hydrateUI() {
+      populateFoodSelect();
+      populatePartnerSelect();
+      document.getElementById("weightInput").value = state.draft.weightKg;
+      document.getElementById("notesInput").value = state.draft.notes || "";
+      document.getElementById("amountInput").value = state.draft.amount || 0;
+      const isPaid = state.draft.pricingMode === "paid";
+      document.getElementById("priceFreeOpt").classList.toggle("selected", !isPaid);
+      document.getElementById("pricePaidOpt").classList.toggle("selected", isPaid);
+      document.getElementById("amountBox").classList.toggle("hidden", !isPaid);
+      updateLocationBanner();
+      updateAll();
+      if (!state.userLocation) {
+        window.requestUserLocation();
+      }
+    }
+
+    hydrateUI();
+  </script>
+</body>
+</html>
